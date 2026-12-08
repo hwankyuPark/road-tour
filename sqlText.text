@@ -1,0 +1,40 @@
+CREATE TABLE userInfo (
+  user_id VARCHAR(100) PRIMARY KEY,      -- 사용자 ID
+  user_email VARCHAR(100),               -- 사용자 계정
+  user_pw VARCHAR(255),                  -- 비밀번호
+  user_phone VARCHAR(32),                -- 사용자 전화번호
+  login_token VARCHAR(255),              -- 로그인 토큰
+  add_Time TIMESTAMPTZ DEFAULT NOW()     -- 생성시간
+);
+
+CREATE TABLE places (
+  kakao_id VARCHAR(32) NOT NULL,         -- 카카오 장소 id ("12520707")
+  user_id VARCHAR(100) NOT NULL,         -- 사용자 계정
+  place_name VARCHAR(200) NOT NULL,      -- 장소명 ("충남 대학교 대덕캠퍼스")
+  category_group_code VARCHAR(10),       -- 카테고리 그룹 코드 ("SC4")
+  category_group_name VARCHAR(50),       -- 카테고리 그룹명 ("학교")
+  category_name VARCHAR(200),            -- 상세 카테고리 ("교육,학문 > 학교 > 대학교")
+  address_name VARCHAR(255),             -- 지번 주소 ("대전 유성구 궁동 220")
+  road_address_name VARCHAR(255),        -- 도로명 주소 ("대전 유성구 대학로 99")
+  phone VARCHAR(50),                     -- 전화번호 ("042-821-5114")
+  place_url TEXT,                        -- 카카오맵 URL
+  lon DOUBLE PRECISION NOT NULL,         -- 경도 (127.34687598476853)
+  lat DOUBLE PRECISION NOT NULL,         -- 위도 (36.36881378319206)
+  bookmark_status BOOLEAN DEFAULT FALSE, -- 즐겨 찾기 여부
+  sort_order INT,                        -- 정렬순서
+  add_time TIMESTAMPTZ DEFAULT NOW(),    -- 생성시간
+  PRIMARY KEY (user_id, kakao_id),       -- 복합 기본키 (유저별 같은 장소 중복 저장 방지)
+  CONSTRAINT fk_places_user
+    FOREIGN KEY (user_id)
+    REFERENCES userInfo(user_id)
+    ON DELETE CASCADE                    -- 회원 삭제 시 저장한 장소도 함께 삭제
+);
+
+CREATE TABLE settings (
+  user_id VARCHAR(100) PRIMARY KEY,      -- 사용자 ID
+  list_sort INT,                         -- 정렬 기준
+  CONSTRAINT fk_settings_user
+    FOREIGN KEY (user_id)
+    REFERENCES userInfo(user_id)
+    ON DELETE CASCADE                    -- 회원 삭제 시 설정도 함께 삭제
+);

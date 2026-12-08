@@ -87,7 +87,7 @@ export function useHomeContext() {
             : [...savedIds, item.id];
 
         setSavedIds(nextSaved);
-        syncStorage(destinationList, nextSaved);
+        //syncStorage(destinationList, nextSaved);
         triggerToast(isAlreadySaved ? '보관함에서 삭제되었습니다.' : '보관함에 저장되었습니다.');
     };
 
@@ -185,7 +185,7 @@ export function useHomeContext() {
         nextList.splice(parentIndex, 0, newWaypoint);
 
         setDestinationList(nextList);
-        syncStorage(nextList, savedIds);
+        //syncStorage(nextList, savedIds);
         triggerToast(`'${fac.name}' 경유지로 추가됨`);
     };
 

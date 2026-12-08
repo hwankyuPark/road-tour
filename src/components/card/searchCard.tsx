@@ -31,6 +31,12 @@ export interface AddressItem {
     isWayPoint?: boolean;
     isCompleted?: boolean;
     nearbyList?: NearbyFacility[];
+    kakaoId?: string;
+    addressName?: string;
+    placeUrl?: string;
+    categoryGroupCode?: string;
+    categoryGroupName?: string;
+    categoryName?: string;
 }
 
 export interface SearchCardProps {
