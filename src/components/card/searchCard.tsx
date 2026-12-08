@@ -110,6 +110,18 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
         Linking.openURL(`tel:${item.phone.replace(/[^0-9]/g, '')}`);
     };
 
+    const handleLocationInfo =async (): Promise<void>=>
+    {
+        if(!item.placeUrl)
+            return;
+
+        const secureUrl = item.placeUrl.replace(/^http:\/\//i, 'https://');
+        const canOpen = await Linking.canOpenURL(secureUrl);
+
+        if(canOpen)
+            await  Linking.openURL(secureUrl);
+    }
+
     return (
         <View
             style={[
@@ -269,7 +281,7 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                                     extraStyles.chipBtn,
                                     activePanel === 'business' && extraStyles.chipBtnActive,
                                 ]}
-                                onPress={() => togglePanel('business')}
+                                onPress={handleLocationInfo}
                             >
                                 <Text
                                     style={[
@@ -277,7 +289,8 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                                         activePanel === 'business' && extraStyles.chipTextActive,
                                     ]}
                                 >
-                                    ℹ️ 영업정보 {activePanel === 'business' ? '▴' : '▾'}
+                                    {/*ℹ️ 장소정보 {activePanel === 'business' ? '▴' : '▾'}*/}
+                                    ℹ️ 장소정보
                                 </Text>
                             </TouchableOpacity>
 
