@@ -2,6 +2,7 @@
 import { Platform } from 'react-native';
 
 const KAKAO_KEY = process.env.EXPO_PUBLIC_KAKAO_REST_KEY;
+const CORS_PROXY_KEY = process.env.EXPO_PUBLIC_CORS_PROXY_KEY;
 
 export async function searchKakaoKeyword(keyword: string) {
     if (!keyword?.trim()) return null;
@@ -11,7 +12,7 @@ export async function searchKakaoKeyword(keyword: string) {
 
         // 💡 웹 브라우저에서는 CORS 우회 프록시 통과, 모바일에서는 직접 호출
         const requestUrl = Platform.OS === 'web'
-            ? `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
+            ? `https://corsproxy.io/?key=${CORS_PROXY_KEY}&url=${encodeURIComponent(targetUrl)}`
             : targetUrl;
 
         const response = await fetch(requestUrl, {

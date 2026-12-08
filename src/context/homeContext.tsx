@@ -1,109 +1,22 @@
 import { useState, useRef, useEffect } from 'react';
 import { Animated } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+//import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addressFilter } from '../module/address/openapi';
 import { AddressItem, NearbyFacility } from '../components/card/searchCard';
 
-const STORAGE_KEY_DESTINATIONS = '@roadtour_destinations_v1';
-const STORAGE_KEY_SAVED = '@roadtour_saved_ids_v1';
-
-const MOCK_RESULTS: AddressItem[] = [
-    {
-        id: '1',
-        title: '전민동 광세족발',
-        roadAddress: '대전 유성구 전민로30번길 53',
-        placeName: '광세족발 전민점',
-        lat: '36.3982',
-        lon: '127.4025',
-        phone: '042-861-1234',
-        distance: '120m',
-        distanceKm: 0.12,
-        memo: '공동현관 #1234',
-        isOpen: true,
-        businessHours: '16:00 - 24:00 (라스트오더 23:20)',
-        closedDays: '매주 일요일 정기휴무',
-        nearbyList: [
-            {
-                id: 'wp_p1',
-                name: '전민동 제1공영주차장',
-                badge: '공영',
-                distanceText: '120m (도보 2분)',
-                isOnWay: true,
-                roadAddress: '대전 유성구 전민동 302-4',
-                lat: '36.3985',
-                lon: '127.4021',
-            },
-        ],
-    },
-    {
-        id: '2',
-        title: '충남대학교병원',
-        roadAddress: '대전 중구 문화로 282',
-        placeName: '충남대학교병원',
-        lat: '36.3168',
-        lon: '127.4152',
-        phone: '1599-7123',
-        distance: '2.4km',
-        distanceKm: 2.4,
-        memo: '본관 1층 접수처',
-        isOpen: true,
-        businessHours: '평일 08:30 - 17:30 (응급실 24시간)',
-        closedDays: '토·일·공휴일 외래 휴진',
-        nearbyList: [
-            {
-                id: 'wp_pm1',
-                name: '대학로 온누리약국',
-                badge: '약국',
-                distanceText: '85m (정문 앞)',
-                isOnWay: true,
-                roadAddress: '대전 중구 문화로 278',
-                lat: '36.3165',
-                lon: '127.4148',
-            },
-        ],
-    },
-    {
-        id: '3',
-        title: '유성온천역 스타벅스',
-        roadAddress: '대전 유성구 온천로 92',
-        placeName: '스타벅스 유성온천역점',
-        lat: '36.3538',
-        lon: '127.3415',
-        phone: '1522-3232',
-        distance: '4.1km',
-        distanceKm: 4.1,
-        isOpen: true,
-        businessHours: '매일 07:00 - 22:00',
-        closedDays: '연중무휴',
-        nearbyList: [
-            {
-                id: 'wp_p2',
-                name: '유성온천 공영주차장',
-                badge: '공영',
-                distanceText: '90m (도보 1분)',
-                isOnWay: true,
-                roadAddress: '대전 유성구 봉명동 574',
-                lat: '36.3541',
-                lon: '127.3410',
-            },
-        ],
-    },
-];
-
-// 👇 여기서부터 훅 함수 시작!
 export function useHomeContext() {
-    const [text, setText] = useState('오늘 전민동 광세족발(공동현관 #1234) 갔다가 충남대병원 들러서 유성온천역 스벅 가자!');
+    const [text, setText] = useState('');
     const [isFocused, setIsFocused] = useState(false);
-    const [selectedIndex, setSelectedIndex] = useState<number | null>(0);
-    const [savedIds, setSavedIds] = useState<string[]>(['3']);
+    const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+    const [savedIds, setSavedIds] = useState<string[]>([]);
     const [activeTab, setActiveTab] = useState<'all' | 'saved'>('all');
     const [isAutoSort, setIsAutoSort] = useState(true);
 
     // 1단계(동선 세팅) <-> 2단계(주행 모드) 전환 상태
     const [isDrivingMode, setIsDrivingMode] = useState(false);
 
-    // 목적지 목록 상태
-    const [destinationList, setDestinationList] = useState<AddressItem[]>(MOCK_RESULTS);
+    // 목적지 목록 상태 (빈 배열로 시작)
+    const [destinationList, setDestinationList] = useState<AddressItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);
 
     // 로그인 상태 관리
@@ -121,7 +34,7 @@ export function useHomeContext() {
             Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
         ]).start(() => setToastMsg(null));
     };
-
+/*
     // 로컬 저장소(AsyncStorage) 동기화
     const syncStorage = async (nextList: AddressItem[], nextSavedIds: string[]) => {
         try {
@@ -131,27 +44,35 @@ export function useHomeContext() {
             console.log('저장소 동기화 오류:', error);
         }
     };
+*/
+    // 앱 시작 시 저장된 목록 불러오기 (깨진 데이터 필터링 포함)
 
-    // 앱 시작 시 저장된 목록 불러오기
     useEffect(() => {
         const loadStorage = async () => {
             try {
+                // DB에서 정보 read 후 UI에 출력
+                /*
                 const rawList = await AsyncStorage.getItem(STORAGE_KEY_DESTINATIONS);
                 const rawSaved = await AsyncStorage.getItem(STORAGE_KEY_SAVED);
                 if (rawList !== null) {
-                    const parsed: AddressItem[] = JSON.parse(rawList);
-                    if (parsed.length > 0) {
-                        setDestinationList(parsed);
-                    }
+                    const parsed = JSON.parse(rawList);
+                    const validList: AddressItem[] = Array.isArray(parsed)
+                        ? parsed.filter((item) => item && typeof item === 'object' && !Array.isArray(item) && item.id)
+                        : [];
+                    setDestinationList(validList);
                 }
                 if (rawSaved !== null) {
-                    setSavedIds(JSON.parse(rawSaved));
+                    const parsedSaved = JSON.parse(rawSaved);
+                    if (Array.isArray(parsedSaved)) {
+                        setSavedIds(parsedSaved);
+                    }
                 }
+                 */
             } catch (error) {
                 console.log('저장소 불러오기 오류:', error);
             }
         };
-        loadStorage();
+        //loadStorage();
     }, []);
 
     // 즐겨찾기 토글 + 영구 저장
@@ -179,7 +100,7 @@ export function useHomeContext() {
         setDestinationList(nextList);
         setSavedIds(nextSaved);
         setSelectedIndex(nextList.length > 0 ? 0 : null);
-        syncStorage(nextList, nextSaved);
+        //syncStorage(nextList, nextSaved);
         triggerToast(`'${target?.title || '목적지'}' 삭제 완료`);
     };
 
@@ -188,17 +109,8 @@ export function useHomeContext() {
         if (destinationList.length === 0) return;
         setDestinationList([]);
         setSelectedIndex(null);
-        syncStorage([], savedIds);
+        //syncStorage([], savedIds);
         triggerToast('목적지 리스트를 모두 비웠습니다.');
-    };
-
-    // 샘플 데이터 복원
-    const handleResetMockData = () => {
-        setDestinationList(MOCK_RESULTS);
-        setSavedIds(['3']);
-        setSelectedIndex(0);
-        syncStorage(MOCK_RESULTS, ['3']);
-        triggerToast('샘플 목적지 3건이 복원되었습니다.');
     };
 
     // 수동 정렬 모드일 때 ▲/▼ 순서 이동
@@ -212,7 +124,7 @@ export function useHomeContext() {
 
         setDestinationList(nextList);
         setSelectedIndex(targetIndex);
-        syncStorage(nextList, savedIds);
+        //syncStorage(nextList, savedIds);
     };
 
     // 보관함에서 오늘 동선에 담기
@@ -226,7 +138,7 @@ export function useHomeContext() {
         setDestinationList(nextList);
         setActiveTab('all');
         setSelectedIndex(0);
-        syncStorage(nextList, savedIds);
+        //syncStorage(nextList, savedIds);
         triggerToast(`'${item.title}' 오늘 동선에 추가됨`);
     };
 
@@ -236,12 +148,12 @@ export function useHomeContext() {
             item.id === id ? { ...item, memo: newMemo || undefined } : item
         );
         setDestinationList(nextList);
-        syncStorage(nextList, savedIds);
+        //syncStorage(nextList, savedIds);
         triggerToast(newMemo ? '현장 메모가 저장되었습니다.' : '메모가 삭제되었습니다.');
     };
 
     const handleQuickPaste = () => {
-        setText('오늘 저녁 7시에 강남역 2번출구 근처 스벅에서 보자!');
+        setText('오늘 전민동 광세족발(공동현관 #1234) 갔다가 충남대병원 들러서 유성온천역 스벅 가자!');
         triggerToast('클립보드 내용을 붙여넣었습니다.');
     };
 
@@ -302,7 +214,7 @@ export function useHomeContext() {
         const remaining = nextList.filter((item) => !item.isCompleted).length;
 
         setDestinationList(nextList);
-        syncStorage(nextList, savedIds);
+        //syncStorage(nextList, savedIds);
 
         if (remaining === 0) {
             setIsDrivingMode(false);
@@ -324,15 +236,22 @@ export function useHomeContext() {
         setIsLoading(true);
         try {
             const filterResult = await addressFilter(text);
-            if (filterResult) {
-                const newItem: AddressItem = { ...filterResult, isCompleted: false };
-                const nextList = [newItem, ...destinationList];
+            if (filterResult && filterResult.length > 0) {
+                const newItems: AddressItem[] = filterResult.map((item) => ({
+                    ...item,
+                    isCompleted: false,
+                }));
+                const nextList = [...newItems, ...destinationList];
 
                 setDestinationList(nextList);
                 setSelectedIndex(0);
                 setText('');
-                syncStorage(nextList, savedIds);
-                triggerToast(`[추출 결과] ::: ${filterResult.title}`);
+                //syncStorage(nextList, savedIds);
+
+                const toastMsg = newItems.length === 1
+                    ? `[추출 결과] ::: ${newItems[0].title}`
+                    : `[추출 결과] ::: ${newItems[0].title} 외 ${newItems.length - 1}곳 추가됨`;
+                triggerToast(toastMsg);
             } else {
                 triggerToast('목적지를 찾을 수 없습니다.');
             }
@@ -356,7 +275,6 @@ export function useHomeContext() {
     const completedCount = destinationList.filter((i) => i.isCompleted).length;
     const remainingCount = destinationList.length - completedCount;
 
-    // 👇 마지막에 모든 상태와 함수를 객체로 묶어서 내보냄!
     return {
         text,
         setText,
@@ -384,7 +302,6 @@ export function useHomeContext() {
         handleToggleSave,
         handleDeleteDestination,
         handleClearAllDestinations,
-        handleResetMockData,
         handleMoveOrder,
         handleAddFromSaved,
         handleUpdateMemo,

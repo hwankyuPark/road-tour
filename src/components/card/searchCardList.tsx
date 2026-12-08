@@ -14,7 +14,6 @@ export function CardList()
         isDrivingMode,
         isAutoSort,
         triggerToast,
-        handleResetMockData,
         handleToggleSave,
         handleDeleteDestination,
         handleUpdateMemo,
@@ -31,15 +30,6 @@ export function CardList()
                     <Text style={styles.emptyText}>
                         {activeTab === 'saved' ? '보관함에 저장된 장소가 없습니다.' : '저장된 목적지가 없습니다.'}
                     </Text>
-                    {activeTab === 'all' && (
-                        <TouchableOpacity
-                            onPress={handleResetMockData}
-                            activeOpacity={0.8}
-                            style={styles.resetMockBtn}
-                        >
-                            <Text style={styles.resetMockBtnText}>🔄 샘플 데이터 다시 불러오기</Text>
-                        </TouchableOpacity>
-                    )}
                 </View>
             ) : (
                 filteredResults.map((item, index) => {
