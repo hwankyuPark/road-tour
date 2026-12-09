@@ -11,6 +11,8 @@ export function useHomeContext() {
     const [savedIds, setSavedIds] = useState<string[]>([]);
     const [activeTab, setActiveTab] = useState<'all' | 'saved'>('all');
     const [isAutoSort, setIsAutoSort] = useState(true);
+    // 수동 정렬 모드에서 드래그로 순서를 바꾸는 편집 모드
+    const [isReorderMode, setIsReorderMode] = useState(false);
 
     // 1단계(동선 세팅) <-> 2단계(주행 모드) 전환 상태
     const [isDrivingMode, setIsDrivingMode] = useState(false);
@@ -113,17 +115,45 @@ export function useHomeContext() {
         triggerToast('목적지 리스트를 모두 비웠습니다.');
     };
 
-    // 수동 정렬 모드일 때 ▲/▼ 순서 이동
-    const handleMoveOrder = (index: number, direction: 'up' | 'down') => {
-        const targetIndex = direction === 'up' ? index - 1 : index + 1;
-        if (targetIndex < 0 || targetIndex >= destinationList.length) return;
+    // 화면에 보이는 순서와 같은 기준으로 정렬 (완료된 항목은 맨 아래)
+    const sortForDisplay = (list: AddressItem[], autoSort: boolean) =>
+        [...list].sort((a, b) => {
+            if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1;
+            return autoSort ? (a.distanceKm || 0) - (b.distanceKm || 0) : 0;
+        });
 
-        const nextList = [...destinationList];
-        const [moved] = nextList.splice(index, 1);
-        nextList.splice(targetIndex, 0, moved);
+    // 자동/수동 정렬 전환
+    // 수동으로 바꿀 때 지금 화면에 보이던 거리순 순서를 그대로 저장해서 순서가 갑자기 뒤섞이지 않게 함
+    const handleToggleAutoSort = (nextAuto: boolean) => {
+        if (!nextAuto && isAutoSort) {
+            const selectedId = selectedIndex !== null ? filteredResults[selectedIndex]?.id : undefined;
+            const frozen = sortForDisplay(destinationList, true);
+            setDestinationList(frozen);
+            if (selectedId && activeTab === 'all') {
+                const nextIndex = frozen.findIndex((item) => item.id === selectedId);
+                setSelectedIndex(nextIndex >= 0 ? nextIndex : null);
+            }
+        }
+        if (nextAuto) setIsReorderMode(false);
+        setIsAutoSort(nextAuto);
+    };
 
-        setDestinationList(nextList);
-        setSelectedIndex(targetIndex);
+    // 순서 편집 모드 진입/종료 (진입 시 펼쳐진 카드를 모두 접음)
+    const handleToggleReorderMode = () => {
+        setSelectedIndex(null);
+        setIsReorderMode((prev) => !prev);
+    };
+
+    // 드래그 결과 반영: index가 아니라 id 기준으로 재배치
+    // orderedIds에 없는 항목(완료된 목적지 등)은 기존 상대 순서대로 뒤에 붙임
+    const handleReorder = (orderedIds: string[]) => {
+        const byId = new Map(destinationList.map((item) => [item.id, item]));
+        const idSet = new Set(orderedIds);
+        const reordered = orderedIds
+            .map((id) => byId.get(id))
+            .filter((item): item is AddressItem => item !== undefined);
+        const rest = destinationList.filter((item) => !idSet.has(item.id));
+        setDestinationList([...reordered, ...rest]);
         //syncStorage(nextList, savedIds);
     };
 
@@ -168,6 +198,7 @@ export function useHomeContext() {
     };
 
     // 1단계: 부류별 추천에서 [+ 경유지] 담기 + 영구 저장
+    // parentIndex는 화면(filteredResults) 기준 순번이므로 id로 실제 목록 위치를 찾아서 삽입
     const handleAddWaypoint = (fac: NearbyFacility, parentIndex: number) => {
         const newWaypoint: AddressItem = {
             id: `wp_${Date.now()}`,
@@ -181,8 +212,10 @@ export function useHomeContext() {
             isCompleted: false,
         };
 
+        const parentId = filteredResults[parentIndex]?.id;
+        const insertAt = parentId ? destinationList.findIndex((item) => item.id === parentId) : -1;
         const nextList = [...destinationList];
-        nextList.splice(parentIndex, 0, newWaypoint);
+        nextList.splice(insertAt >= 0 ? insertAt : parentIndex, 0, newWaypoint);
 
         setDestinationList(nextList);
         //syncStorage(nextList, savedIds);
@@ -197,6 +230,7 @@ export function useHomeContext() {
             return;
         }
         setActiveTab('all');
+        setIsReorderMode(false);
         setIsDrivingMode(true);
         setSelectedIndex(0);
     };
@@ -262,15 +296,13 @@ export function useHomeContext() {
         }
     };
 
-    const filteredResults = destinationList
-        .filter((item) => {
+    const filteredResults = sortForDisplay(
+        destinationList.filter((item) => {
             if (!isDrivingMode && activeTab === 'saved') return savedIds.includes(item.id);
             return true;
-        })
-        .sort((a, b) => {
-            if (a.isCompleted !== b.isCompleted) return a.isCompleted ? 1 : -1;
-            return isAutoSort ? (a.distanceKm || 0) - (b.distanceKm || 0) : 0;
-        });
+        }),
+        isAutoSort
+    );
 
     const completedCount = destinationList.filter((i) => i.isCompleted).length;
     const remainingCount = destinationList.length - completedCount;
@@ -287,6 +319,9 @@ export function useHomeContext() {
         setActiveTab,
         isAutoSort,
         setIsAutoSort,
+        handleToggleAutoSort,
+        isReorderMode,
+        handleToggleReorderMode,
         isDrivingMode,
         setIsDrivingMode,
         destinationList,
@@ -302,7 +337,7 @@ export function useHomeContext() {
         handleToggleSave,
         handleDeleteDestination,
         handleClearAllDestinations,
-        handleMoveOrder,
+        handleReorder,
         handleAddFromSaved,
         handleUpdateMemo,
         handleQuickPaste,

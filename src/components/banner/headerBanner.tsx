@@ -17,7 +17,7 @@ export function Header(){
         handleExtractAddress,
         isLoading,
         isAutoSort,
-        setIsAutoSort,
+        handleToggleAutoSort,
         activeTab,
         setActiveTab,
         destinationList,
@@ -97,14 +97,14 @@ export function Header(){
                 <View>
                     <Text style={styles.sortTitle}>📍 내 위치 기준 실시간 거리 정렬</Text>
                     <Text style={styles.sortSub}>
-                        {isAutoSort ? '가까운 순서로 자동 정렬 중' : '수동 순서 모드 (카드 우측 ▲▼ 이동)'}
+                        {isAutoSort ? '가까운 순서로 자동 정렬 중' : '수동 순서 모드 (순서 편집에서 드래그로 이동)'}
                     </Text>
                 </View>
                 <Switch
                     trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
                     thumbColor={isAutoSort ? '#2563EB' : '#F8FAFC'}
                     value={isAutoSort}
-                    onValueChange={setIsAutoSort}
+                    onValueChange={handleToggleAutoSort}
                 />
             </View>
 

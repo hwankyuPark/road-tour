@@ -30,7 +30,7 @@ function HomeContent() {
         completedCount, remainingCount, toastMsg, fadeAnim, triggerToast,
         handleLoginToggle, handleQuickPaste, handleExtractAddress,
         handleClearAllDestinations, handleResetMockData, handleToggleSave,
-        handleDeleteDestination, handleUpdateMemo, handleMoveOrder,
+        handleDeleteDestination, handleUpdateMemo,
         handleAddFromSaved, handleAddWaypoint, handleStartDriving,
         handleCompleteDestination,
     } = useHome();

@@ -15,6 +15,7 @@ export const styles = StyleSheet.create({
         borderColor: '#E2E8F0',
     },
     accentCardSelected: {
+        backgroundColor: '#F5F9FF',
         borderColor: '#2563EB',
         borderWidth: 1.5,
         shadowColor: '#2563EB',

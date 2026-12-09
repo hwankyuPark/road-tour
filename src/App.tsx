@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Ionicons, FontAwesome } from '@expo/vector-icons';
 
@@ -85,12 +86,15 @@ function TabNavigator() {
 
 // 💡 2. 최상위 App 컴포넌트
 export default function App() {
+    // 드래그(제스처) 기능을 쓰려면 앱 최상단을 GestureHandlerRootView로 감싸야 함
     return (
-        <SafeAreaProvider>
-            <NavigationContainer>
-                <TabNavigator />
-            </NavigationContainer>
-        </SafeAreaProvider>
+        <GestureHandlerRootView style={{ flex: 1 }}>
+            <SafeAreaProvider>
+                <NavigationContainer>
+                    <TabNavigator />
+                </NavigationContainer>
+            </SafeAreaProvider>
+        </GestureHandlerRootView>
     );
 }
 

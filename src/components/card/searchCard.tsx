@@ -52,7 +52,6 @@ export interface SearchCardProps {
     onToggleSave?: (item: AddressItem) => void;
     onDelete?: (id: string) => void;
     onUpdateMemo?: (id: string, newMemo: string) => void;
-    onMoveOrder?: (index: number, direction: 'up' | 'down') => void;
     onAddFromSaved?: (item: AddressItem) => void;
     onAddWaypoint?: (facility: NearbyFacility, parentIndex: number) => void;
     onComplete?: (id: string) => void;
@@ -62,14 +61,11 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
     const {
         item,
         orderNumber,
-        totalCount,
         isSelected,
         isDrivingMode,
-        isAutoSort,
         onSelect,
         onDelete,
         onUpdateMemo,
-        onMoveOrder,
         onAddWaypoint,
         onComplete,
     } = props;
@@ -78,7 +74,6 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
     const [isEditingMemo, setIsEditingMemo] = useState(false);
     const [memoDraft, setMemoDraft] = useState(item.memo || '');
 
-    const currentIndex = orderNumber - 1;
     const isWithinRadius = item.distanceKm === undefined || item.distanceKm <= 0.15;
     const lockedLabel = `🔒 반경 150m 진입 시 완료 활성 (${item.distance || '이동중'})`;
 
@@ -180,29 +175,6 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
 
                         <View style={styles.rightGroup}>
                             {item.distance && <Text style={styles.distanceBadge}>{item.distance}</Text>}
-
-                            {/* 1단계 + 수동 정렬 모드일 때 ▲/▼ 순서 이동 버튼 노출 */}
-                            {!isDrivingMode && !isAutoSort && !item.isCompleted && (
-                                <View style={extraStyles.orderMoveGroup}>
-                                    <TouchableOpacity
-                                        onPress={() => onMoveOrder?.(currentIndex, 'up')}
-                                        disabled={currentIndex === 0}
-                                        style={[extraStyles.moveBtn, currentIndex === 0 && extraStyles.moveBtnDisabled]}
-                                    >
-                                        <Text style={extraStyles.moveBtnText}>▲</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        onPress={() => onMoveOrder?.(currentIndex, 'down')}
-                                        disabled={currentIndex >= totalCount - 1}
-                                        style={[
-                                            extraStyles.moveBtn,
-                                            currentIndex >= totalCount - 1 && extraStyles.moveBtnDisabled,
-                                        ]}
-                                    >
-                                        <Text style={extraStyles.moveBtnText}>▼</Text>
-                                    </TouchableOpacity>
-                                </View>
-                            )}
 
                             {!isDrivingMode && (
                                 <TouchableOpacity
@@ -489,28 +461,6 @@ const extraStyles = StyleSheet.create({
     },
     activeTargetText: { fontSize: 10, fontWeight: '800', color: '#059669' },
     titleDone: { textDecorationLine: 'line-through', color: '#64748B' },
-    orderMoveGroup: {
-        flexDirection: 'row',
-        gap: 3,
-    },
-    moveBtn: {
-        width: 22,
-        height: 22,
-        borderRadius: 6,
-        backgroundColor: '#EFF6FF',
-        borderWidth: 1,
-        borderColor: '#BFDBFE',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    moveBtnDisabled: {
-        opacity: 0.35,
-    },
-    moveBtnText: {
-        fontSize: 9,
-        fontWeight: '800',
-        color: '#2563EB',
-    },
     deleteIconBtn: {
         width: 22,
         height: 22,
