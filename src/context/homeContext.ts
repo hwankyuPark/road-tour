@@ -2,6 +2,9 @@ import { useState, useRef, useEffect } from 'react';
 import { Animated } from 'react-native';
 //import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addressFilter } from '../module/address/openapi';
+import { KakaoPlaceDocument, searchKakaoCandidates } from '../module/address/kakaoapi';
+import { RankedCandidate, rankCandidates, extractRegionHints, toGeoPoint, GeoPoint } from '../module/address/rankCandidates';
+import { fetchNearbyRecommendations } from '../module/address/recommend';
 import { AddressItem, NearbyFacility } from '../components/card/searchCard';
 
 export function useHomeContext() {
@@ -20,6 +23,11 @@ export function useHomeContext() {
     // 목적지 목록 상태 (빈 배열로 시작)
     const [destinationList, setDestinationList] = useState<AddressItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+
+    // 장소 수정 시트 후보 (시트는 한 번에 하나만 열리므로 공용 상태)
+    const [placeCandidates, setPlaceCandidates] = useState<RankedCandidate[]>([]);
+    const [isCandidateLoading, setIsCandidateLoading] = useState(false);
+    const candidateRequestRef = useRef(0); // 늦게 도착한 이전 검색 응답 무시용
 
     // 로그인 상태 관리
     const [isLoggedIn, setIsLoggedIn] = useState(true);
@@ -157,6 +165,78 @@ export function useHomeContext() {
         //syncStorage(nextList, savedIds);
     };
 
+    // 장소 수정 후보 검색: 카카오 정확도순 결과를 동선 중심·원문 지역명·카테고리 기준으로 재정렬
+    const handleSearchCandidates = async (id: string, keyword: string) => {
+        const target = destinationList.find((item) => item.id === id);
+        const requestId = ++candidateRequestRef.current;
+
+        setPlaceCandidates([]);
+        setIsCandidateLoading(true);
+
+        try {
+            const docs = await searchKakaoCandidates(keyword);
+
+            // 동선 중심 계산용: 수정 중인 장소를 뺀 나머지 목적지 좌표
+            const routePoints = destinationList
+                .filter((item) => item.id !== id)
+                .map((item) => toGeoPoint(item.lat, item.lon))
+                .filter((point): point is GeoPoint => point !== null);
+
+            const ranked = rankCandidates(docs, {
+                routePoints,
+                regionHints: target?.regionHints ?? [],
+                categoryGroupCode: target?.categoryGroupCode,
+            });
+
+            if (requestId === candidateRequestRef.current) setPlaceCandidates(ranked);
+        } catch (error) {
+            console.log('장소 후보 검색 오류:', error);
+            if (requestId === candidateRequestRef.current) setPlaceCandidates([]);
+        } finally {
+            if (requestId === candidateRequestRef.current) setIsCandidateLoading(false);
+        }
+    };
+
+    // 장소 수정: 잘못 찾은 장소를 다른 후보로 교체
+    // id·메모·경유지 여부·완료 여부·순서는 그대로 두고 장소 정보만 바꾼 뒤, 주변 추천을 새 좌표 기준으로 다시 불러옴
+    const handleReplacePlace = async (id: string, candidate: KakaoPlaceDocument) => {
+        const applyPatch = (patch: Partial<AddressItem>) =>
+            setDestinationList((prev) =>
+                prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+            );
+
+        // 원래 검색어가 없던 항목(경유지 등)은 교체 전 장소명을 검색어로 남겨 둠
+        const before = destinationList.find((item) => item.id === id);
+
+        applyPatch({
+            searchKeyword: before?.searchKeyword || before?.title,
+            kakaoId: candidate.id,
+            title: candidate.place_name,
+            placeName: candidate.place_name,
+            roadAddress: candidate.road_address_name || candidate.address_name,
+            addressName: candidate.address_name,
+            lon: candidate.x,
+            lat: candidate.y,
+            phone: candidate.phone,
+            placeUrl: candidate.place_url,
+            categoryGroupCode: candidate.category_group_code,
+            categoryGroupName: candidate.category_group_name,
+            categoryName: candidate.category_name,
+            distance: '계산중...',
+            distanceKm: undefined,
+            nearbyList: [],
+        });
+        //syncStorage(nextList, savedIds);
+        triggerToast(`'${candidate.place_name}'(으)로 변경됨`);
+
+        try {
+            const nearbyList = await fetchNearbyRecommendations(candidate);
+            applyPatch({ nearbyList });
+        } catch (error) {
+            console.log('주변 추천 다시 불러오기 오류:', error);
+        }
+    };
+
     // 보관함에서 오늘 동선에 담기
     const handleAddFromSaved = (item: AddressItem) => {
         const cloned: AddressItem = {
@@ -271,8 +351,10 @@ export function useHomeContext() {
         try {
             const filterResult = await addressFilter(text);
             if (filterResult && filterResult.length > 0) {
+                const regionHints = extractRegionHints(text);
                 const newItems: AddressItem[] = filterResult.map((item) => ({
                     ...item,
+                    regionHints,
                     isCompleted: false,
                 }));
                 const nextList = [...newItems, ...destinationList];
@@ -338,6 +420,10 @@ export function useHomeContext() {
         handleDeleteDestination,
         handleClearAllDestinations,
         handleReorder,
+        handleReplacePlace,
+        placeCandidates,
+        isCandidateLoading,
+        handleSearchCandidates,
         handleAddFromSaved,
         handleUpdateMemo,
         handleQuickPaste,

@@ -1,7 +1,13 @@
 import React, { JSX, useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, StyleSheet, Linking, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, StyleSheet, Linking } from 'react-native';
 import { styles } from '../../css/card';
 import { openNaverNavi, openTmapNavi, openKakaoNavi } from '../../module/navigation';
+import { PlaceCandidateSheet } from './placeCandidateSheet';
+import { KakaoPlaceDocument } from '../../module/address/kakaoapi';
+import { RankedCandidate } from '../../module/address/rankCandidates';
+
+// 카카오내비는 URL Scheme 미지원으로 인증 실패 → 공식 SDK 연동 전까지 숨김 (true로 바꾸면 다시 표시)
+const SHOW_KAKAO_NAVI = true;
 
 export interface NearbyFacility {
     id: string;
@@ -37,6 +43,10 @@ export interface AddressItem {
     categoryGroupCode?: string;
     categoryGroupName?: string;
     categoryName?: string;
+    /** AI가 뽑은 원래 검색어 — 장소 수정 시트의 기본 검색어 */
+    searchKeyword?: string;
+    /** 원문에서 뽑은 지역명 힌트 — 후보 정렬에 사용 */
+    regionHints?: string[];
 }
 
 export interface SearchCardProps {
@@ -55,6 +65,11 @@ export interface SearchCardProps {
     onAddFromSaved?: (item: AddressItem) => void;
     onAddWaypoint?: (facility: NearbyFacility, parentIndex: number) => void;
     onComplete?: (id: string) => void;
+    onReplacePlace?: (id: string, candidate: KakaoPlaceDocument) => void;
+    /** 장소 수정 시트 데이터 (시트는 한 번에 하나만 열리므로 목록 공용) */
+    placeCandidates?: RankedCandidate[];
+    isCandidateLoading?: boolean;
+    onSearchCandidates?: (id: string, keyword: string) => void;
 }
 
 export function SearchCard(props: SearchCardProps): JSX.Element {
@@ -68,11 +83,16 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
         onUpdateMemo,
         onAddWaypoint,
         onComplete,
+        onReplacePlace,
+        placeCandidates = [],
+        isCandidateLoading = false,
+        onSearchCandidates,
     } = props;
 
     const [activePanel, setActivePanel] = useState<'none' | 'business' | 'nearby'>('nearby');
     const [isEditingMemo, setIsEditingMemo] = useState(false);
     const [memoDraft, setMemoDraft] = useState(item.memo || '');
+    const [isPlaceSheetOpen, setIsPlaceSheetOpen] = useState(false);
 
     const isWithinRadius = item.distanceKm === undefined || item.distanceKm <= 0.15;
     const lockedLabel = `🔒 반경 150m 진입 시 완료 활성 (${item.distance || '이동중'})`;
@@ -93,16 +113,16 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
         setIsEditingMemo(false);
     };
 
-    const togglePanel = (target: 'business' | 'nearby') => {
-        setActivePanel((prev) => (prev === target ? 'none' : target));
+    // 장소 수정 시트: 원래 검색어 (AI 추출 검색어 → 없으면 현재 장소명)
+    const placeSearchKeyword = item.searchKeyword || item.placeName || item.title;
+
+    const handleOpenPlaceSheet = () => {
+        setIsPlaceSheetOpen(true);
+        onSearchCandidates?.(item.id, placeSearchKeyword);
     };
 
-    const handleCallPhone = () => {
-        if (!item.phone) {
-            Alert.alert('안내', '등록된 전화번호가 없습니다.');
-            return;
-        }
-        Linking.openURL(`tel:${item.phone.replace(/[^0-9]/g, '')}`);
+    const togglePanel = (target: 'business' | 'nearby') => {
+        setActivePanel((prev) => (prev === target ? 'none' : target));
     };
 
     const handleLocationInfo =async (): Promise<void>=>
@@ -244,10 +264,6 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                 {isSelected && !isDrivingMode && (
                     <View style={extraStyles.setupSection}>
                         <View style={extraStyles.chipRow}>
-                            <TouchableOpacity style={extraStyles.chipBtn} onPress={handleCallPhone}>
-                                <Text style={extraStyles.chipText}>📞 전화</Text>
-                            </TouchableOpacity>
-
                             <TouchableOpacity
                                 style={[
                                     extraStyles.chipBtn,
@@ -264,6 +280,14 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                                     {/*ℹ️ 장소정보 {activePanel === 'business' ? '▴' : '▾'}*/}
                                     ℹ️ 장소정보
                                 </Text>
+                            </TouchableOpacity>
+
+                            {/* 잘못 찾은 장소 다시 선택 (편집 성격 → 메모 추가 버튼처럼 점선) */}
+                            <TouchableOpacity
+                                style={[extraStyles.chipBtn, extraStyles.chipBtnEdit]}
+                                onPress={handleOpenPlaceSheet}
+                            >
+                                <Text style={[extraStyles.chipText, extraStyles.chipTextEdit]}>✏️ 장소 수정</Text>
                             </TouchableOpacity>
 
                             {item.nearbyList && item.nearbyList.length > 0 && (
@@ -349,30 +373,15 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                     </View>
                 )}
 
-                {/* [2단계: 주행 모드] 선택된 활성 카드에서 현장 전화 + 도착 완료 + 3사 내비 버튼 노출 */}
+                {/* [2단계: 주행 모드] 선택된 활성 카드에서 장소정보 + 도착 완료 + 내비 버튼 노출 */}
                 {isSelected && isDrivingMode && !item.isCompleted && (
                     <View style={extraStyles.drivingSection}>
-                        <View style={extraStyles.drivingQuickRow}>
-                            <TouchableOpacity style={extraStyles.drivingCallBtn} onPress={handleCallPhone}>
-                                <Text style={extraStyles.drivingCallText}>
-                                    📞 {item.phone ? item.phone : '전화 걸기'}
-                                </Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={extraStyles.drivingCallBtn}
-                                onPress={() => togglePanel('business')}
-                            >
-                                <Text style={extraStyles.drivingCallText}>
-                                    ℹ️ 영업시간 {activePanel === 'business' ? '▴' : '▾'}
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        {activePanel === 'business' && (
-                            <View style={extraStyles.infoBox}>
-                                <Text style={extraStyles.businessDetailText}>
-                                    🕒 {item.businessHours || '매일 10:00 - 22:00'}
-                                </Text>
+                        {/* 카카오 장소정보 페이지 (전화·지도·영업정보 포함) — URL 없는 경유지는 숨김 */}
+                        {!!item.placeUrl && (
+                            <View style={extraStyles.drivingQuickRow}>
+                                <TouchableOpacity style={extraStyles.drivingCallBtn} onPress={handleLocationInfo}>
+                                    <Text style={extraStyles.drivingCallText}>ℹ️ 장소정보</Text>
+                                </TouchableOpacity>
                             </View>
                         )}
 
@@ -397,6 +406,7 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                         </TouchableOpacity>
 
                         <View style={[styles.naviButtonGroup, { marginTop: 0, paddingTop: 0, borderTopWidth: 0 }]}>
+                            {SHOW_KAKAO_NAVI && (
                             <TouchableOpacity
                                 style={[styles.naviBtn, styles.kakaoBg]}
                                 activeOpacity={0.85}
@@ -404,6 +414,7 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                             >
                                 <Text style={styles.kakaoText}>카카오내비</Text>
                             </TouchableOpacity>
+                            )}
 
                             <TouchableOpacity
                                 style={[styles.naviBtn, styles.tmapBg]}
@@ -424,6 +435,21 @@ export function SearchCard(props: SearchCardProps): JSX.Element {
                     </View>
                 )}
             </View>
+
+            {/* ✏️ 장소 수정 시트 */}
+            <PlaceCandidateSheet
+                visible={isPlaceSheetOpen}
+                initialKeyword={placeSearchKeyword}
+                candidates={placeCandidates}
+                currentKakaoId={item.kakaoId}
+                isLoading={isCandidateLoading}
+                onSearch={(keyword) => onSearchCandidates?.(item.id, keyword)}
+                onSelect={(candidate) => {
+                    onReplacePlace?.(item.id, candidate);
+                    setIsPlaceSheetOpen(false);
+                }}
+                onClose={() => setIsPlaceSheetOpen(false)}
+            />
         </View>
     );
 }
@@ -475,6 +501,7 @@ const extraStyles = StyleSheet.create({
         color: '#94A3B8',
     },
     subInfoWrap: { paddingLeft: 28 },
+
 
     // 메모 편집/추가 스타일
     memoSection: {
@@ -553,6 +580,8 @@ const extraStyles = StyleSheet.create({
         borderColor: '#E2E8F0',
     },
     chipBtnActive: { backgroundColor: '#EFF6FF', borderColor: '#93C5FD' },
+    chipBtnEdit: { backgroundColor: '#FFFFFF', borderStyle: 'dashed', borderColor: '#94A3B8' },
+    chipTextEdit: { color: '#334155' },
     chipText: { fontSize: 12, fontWeight: '700', color: '#475569' },
     chipTextActive: { color: '#2563EB' },
     infoBox: {

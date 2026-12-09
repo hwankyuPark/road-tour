@@ -17,6 +17,10 @@ export function CardList()
         isReorderMode,
         handleToggleReorderMode,
         handleReorder,
+        handleReplacePlace,
+        placeCandidates,
+        isCandidateLoading,
+        handleSearchCandidates,
         triggerToast,
         handleToggleSave,
         handleDeleteDestination,
@@ -89,6 +93,10 @@ export function CardList()
                             onAddFromSaved={handleAddFromSaved}
                             onAddWaypoint={handleAddWaypoint}
                             onComplete={handleCompleteDestination}
+                            onReplacePlace={handleReplacePlace}
+                            placeCandidates={placeCandidates}
+                            isCandidateLoading={isCandidateLoading}
+                            onSearchCandidates={handleSearchCandidates}
                         />
                     );
                 })

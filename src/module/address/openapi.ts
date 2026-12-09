@@ -27,6 +27,7 @@ export interface FinalDestination {
     categoryName?: string;
     distance: string;
     nearbyList?: NearbyFacility[];
+    searchKeyword?: string;
 }
 
 export async function addressFilter(rawText: string): Promise<FinalDestination[] | null> {
@@ -159,6 +160,7 @@ export async function addressFilter(rawText: string): Promise<FinalDestination[]
                     categoryName: kakaoResult.category_name,
                     distance: '계산중...',
                     nearbyList,
+                    searchKeyword: item.name, // AI가 정제한 원래 검색어 (장소 수정 시 재검색용)
                 };
             })
         );

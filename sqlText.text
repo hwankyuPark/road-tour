@@ -7,7 +7,24 @@ CREATE TABLE userInfo (
   add_Time TIMESTAMPTZ DEFAULT NOW()     -- 생성시간
 );
 
+CREATE TABLE routes (
+  route_id VARCHAR(50) PRIMARY KEY,      -- 동선 ID ("r_20261209_ab12")
+  user_id VARCHAR(100) NOT NULL,         -- 사용자 계정
+  route_date DATE NOT NULL DEFAULT ((NOW() AT TIME ZONE 'Asia/Seoul')::date), -- 동선 등록 날짜 (한국 시간 기준, 이 날짜가 지나면 목록에 안 나옴)
+  route_status VARCHAR(10) DEFAULT 'setup', -- 동선 상태 (setup: 세팅 / driving: 주행 / done: 완료)
+  add_time TIMESTAMPTZ DEFAULT NOW(),    -- 생성시간
+  CONSTRAINT fk_routes_user
+    FOREIGN KEY (user_id)
+    REFERENCES userInfo(user_id)
+    ON DELETE CASCADE                    -- 회원 삭제 시 동선도 함께 삭제
+);
+
+-- 오늘 내 동선 찾기 조회 속도용 인덱스
+CREATE INDEX idx_routes_user_date ON routes (user_id, route_date);
+
 CREATE TABLE places (
+  place_seq BIGSERIAL PRIMARY KEY,       -- 목적지 고유 번호 (기본키, 같은 장소를 다른 동선/같은 날 두 번 저장 가능)
+  route_id VARCHAR(50) NOT NULL,         -- 동선 ID (routes 참조)
   kakao_id VARCHAR(32) NOT NULL,         -- 카카오 장소 id ("12520707")
   user_id VARCHAR(100) NOT NULL,         -- 사용자 계정
   place_name VARCHAR(200) NOT NULL,      -- 장소명 ("충남 대학교 대덕캠퍼스")
@@ -20,15 +37,25 @@ CREATE TABLE places (
   place_url TEXT,                        -- 카카오맵 URL
   lon DOUBLE PRECISION NOT NULL,         -- 경도 (127.34687598476853)
   lat DOUBLE PRECISION NOT NULL,         -- 위도 (36.36881378319206)
+  memo VARCHAR(500),                     -- 현장 메모 ("공동현관 #1234")
+  search_keyword VARCHAR(200),           -- 장소 수정용 원래 검색어 ("광세족발")
+  is_waypoint BOOLEAN DEFAULT FALSE,     -- 경유지 여부
+  is_completed BOOLEAN DEFAULT FALSE,    -- 도착 완료 여부
   bookmark_status BOOLEAN DEFAULT FALSE, -- 즐겨 찾기 여부
   sort_order INT,                        -- 정렬순서
   add_time TIMESTAMPTZ DEFAULT NOW(),    -- 생성시간
-  PRIMARY KEY (user_id, kakao_id),       -- 복합 기본키 (유저별 같은 장소 중복 저장 방지)
   CONSTRAINT fk_places_user
     FOREIGN KEY (user_id)
     REFERENCES userInfo(user_id)
-    ON DELETE CASCADE                    -- 회원 삭제 시 저장한 장소도 함께 삭제
+    ON DELETE CASCADE,                   -- 회원 삭제 시 저장한 장소도 함께 삭제
+  CONSTRAINT fk_places_route
+    FOREIGN KEY (route_id)
+    REFERENCES routes(route_id)
+    ON DELETE CASCADE                    -- 동선 삭제 시 목적지도 함께 삭제
 );
+
+-- 동선별 목적지 불러오기 조회 속도용 인덱스 (route_id 로 찾고 sort_order 순으로 정렬)
+CREATE INDEX idx_places_route_order ON places (route_id, sort_order);
 
 CREATE TABLE settings (
   user_id VARCHAR(100) PRIMARY KEY,      -- 사용자 ID

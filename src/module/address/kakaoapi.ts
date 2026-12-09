@@ -58,6 +58,23 @@ export async function searchKakaoKeyword(keyword: string): Promise<KakaoPlaceDoc
     }
 }
 
+// 1-2) 키워드 검색 후보 여러 개 (장소 수정 시트용, 카카오 정확도순)
+export async function searchKakaoCandidates(keyword: string, size = 15): Promise<KakaoPlaceDocument[]> {
+    if (!keyword?.trim()) return [];
+
+    try {
+        const targetUrl =
+            `https://dapi.kakao.com/v2/local/search/keyword.json` +
+            `?query=${encodeURIComponent(keyword.trim())}` +
+            `&sort=accuracy` +
+            `&size=${Math.min(Math.max(size, 1), 15)}`;
+        return await fetchKakaoLocal(targetUrl);
+    } catch (err) {
+        console.error('카카오 후보 검색 실패:', err);
+        return [];
+    }
+}
+
 // 2) 좌표 기준 카테고리 주변 검색
 export async function searchKakaoCategory(
     categoryCode: string,
