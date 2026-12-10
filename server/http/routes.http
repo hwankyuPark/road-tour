@@ -1,0 +1,32 @@
+### 서버 살아 있는지
+GET http://localhost:4000/health
+
+### 1. 오늘 동선 + 목적지
+GET http://localhost:4000/api/v1/routes/today
+
+### 2. 오늘 동선 만들기 (이미 있으면 그걸 돌려줌)
+POST http://localhost:4000/api/v1/routes
+
+### 3. 주행 시작 (r_test_001 자리에 실제 route_id)
+PATCH http://localhost:4000/api/v1/routes/r_test_001
+Content-Type: application/json
+
+{ "route_status": "driving" }
+
+### 4. 주행 끝
+PATCH http://localhost:4000/api/v1/routes/r_test_001
+Content-Type: application/json
+
+{ "route_status": "done" }
+
+### 5. 잘못된 상태값 → 400 이 나와야 정상
+PATCH http://localhost:4000/api/v1/routes/r_test_001
+Content-Type: application/json
+
+{ "route_status": "abc" }
+
+### 6. 없는 동선 → 404 가 나와야 정상
+PATCH http://localhost:4000/api/v1/routes/r_nope
+Content-Type: application/json
+
+{ "route_status": "driving" }

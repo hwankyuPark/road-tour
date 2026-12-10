@@ -65,3 +65,16 @@ CREATE TABLE settings (
     REFERENCES userInfo(user_id)
     ON DELETE CASCADE                    -- 회원 삭제 시 설정도 함께 삭제
 );
+
+
+dummy Data
+-- 테스트 사용자 (이미 있으면 건너뜀)
+INSERT INTO userInfo (user_id) VALUES ('test_user') ON CONFLICT DO NOTHING;
+
+-- 오늘 동선 1개
+INSERT INTO routes (route_id, user_id) VALUES ('r_test_001', 'test_user');
+
+-- 목적지 2개
+INSERT INTO places (route_id, kakao_id, user_id, place_name, lon, lat, sort_order)
+VALUES ('r_test_001', '12520707', 'test_user', '충남대학교', 127.3468, 36.3688, 1),
+       ('r_test_001', '8257462',  'test_user', '대전역',     127.4346, 36.3326, 2);

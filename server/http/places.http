@@ -1,0 +1,51 @@
+### 0. 오늘 동선 확인 (route_id 확인용)
+GET http://localhost:4000/api/v1/routes/today
+
+### 1. 목적지 추가 (route_id 는 위에서 확인한 값)
+POST http://localhost:4000/api/v1/places
+Content-Type: application/json
+
+{
+  "route_id": "r_test_001",
+  "kakao_id": "999",
+  "place_name": "테스트장소",
+  "lon": 127.38,
+  "lat": 36.35,
+  "memo": "공동현관 #1234"
+}
+
+### 2. 같은 장소 다시 추가 → 409 가 나와야 정상
+POST http://localhost:4000/api/v1/places
+Content-Type: application/json
+
+{ "route_id": "r_test_001", "kakao_id": "999", "place_name": "테스트장소", "lon": 127.38, "lat": 36.35 }
+
+### 3. 필수값 빠짐 → 400
+POST http://localhost:4000/api/v1/places
+Content-Type: application/json
+
+{ "route_id": "r_test_001" }
+
+### 4. 메모 수정 (3 자리에 1번 응답의 place_seq)
+PATCH http://localhost:4000/api/v1/places/3
+Content-Type: application/json
+
+{ "memo": "주차는 지하 2층" }
+
+### 5. 도착 완료 (두 번 눌러도 결과 같음)
+PATCH http://localhost:4000/api/v1/places/3
+Content-Type: application/json
+
+{ "is_completed": true }
+
+### 6. 바꿀 값 없음 → 400
+PATCH http://localhost:4000/api/v1/places/3
+Content-Type: application/json
+
+{ }
+
+### 7. 삭제 (두 번째부터는 deleted: false)
+DELETE http://localhost:4000/api/v1/places/3
+
+### 8. 숫자 아닌 번호 → 400
+DELETE http://localhost:4000/api/v1/places/abc
