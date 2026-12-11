@@ -1,11 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
 import { Animated } from 'react-native';
 //import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import { addressFilter } from '../module/address/openapi';
 import { KakaoPlaceDocument, searchKakaoCandidates } from '../module/address/kakaoapi';
 import { RankedCandidate, rankCandidates, extractRegionHints, toGeoPoint, GeoPoint } from '../module/address/rankCandidates';
 import { fetchNearbyRecommendations } from '../module/address/recommend';
 import { AddressItem, NearbyFacility } from '../components/card/searchCard';
+
+import {routeApi} from "../module/api/routeApi";
+import {toAddressItem, toKakaoDocument} from "../module/api/placeMapper";
+import {ApiError} from "../module/api/client";
 
 export function useHomeContext() {
     const [text, setText] = useState('');
@@ -22,6 +27,7 @@ export function useHomeContext() {
 
     // 목적지 목록 상태 (빈 배열로 시작)
     const [destinationList, setDestinationList] = useState<AddressItem[]>([]);
+    const [routeId, setRouteId] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
 
     // 장소 수정 시트 후보 (시트는 한 번에 하나만 열리므로 공용 상태)
@@ -58,31 +64,41 @@ export function useHomeContext() {
     // 앱 시작 시 저장된 목록 불러오기 (깨진 데이터 필터링 포함)
 
     useEffect(() => {
-        const loadStorage = async () => {
+        const loadToday = async ()=>{
+            setIsLoading(true);
+
             try {
-                // DB에서 정보 read 후 UI에 출력
-                /*
-                const rawList = await AsyncStorage.getItem(STORAGE_KEY_DESTINATIONS);
-                const rawSaved = await AsyncStorage.getItem(STORAGE_KEY_SAVED);
-                if (rawList !== null) {
-                    const parsed = JSON.parse(rawList);
-                    const validList: AddressItem[] = Array.isArray(parsed)
-                        ? parsed.filter((item) => item && typeof item === 'object' && !Array.isArray(item) && item.id)
-                        : [];
-                    setDestinationList(validList);
-                }
-                if (rawSaved !== null) {
-                    const parsedSaved = JSON.parse(rawSaved);
-                    if (Array.isArray(parsedSaved)) {
-                        setSavedIds(parsedSaved);
-                    }
-                }
-                 */
-            } catch (error) {
-                console.log('저장소 불러오기 오류:', error);
+                const {route, places} = await routeApi.getToday();
+
+                if(!route)
+                    return;
+
+                setRouteId(route.route_id);
+                setIsDrivingMode(route.route_status === 'driving');
+
+                const items = places.map(toAddressItem);
+                setDestinationList(items);
+
+                items
+                    .filter((item) => !item.isWayPoint)
+                    .forEach((item) => {
+                        fetchNearbyRecommendations(toKakaoDocument(item))
+                            .then((nearbyList) =>
+                                setDestinationList((prev) =>
+                                    prev.map((p) => (p.id === item.id ? { ...p, nearbyList } : p))
+                                )
+                            )
+                            .catch((error) => console.log('주변 추천 불러오기 오류:', error));
+                    });
+
+            }catch (error) {
+                triggerToast(error instanceof ApiError ? error.message : '동선을 불러오지 못했어요');
+            } finally {
+                setIsLoading(false);
             }
         };
-        //loadStorage();
+
+        loadToday();
     }, []);
 
     // 즐겨찾기 토글 + 영구 저장

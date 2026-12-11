@@ -3,7 +3,7 @@ import { HttpError } from '../common/errorHandler';
 import type { RouteStatus } from '../types/route.types';
 
 import {routeRepository} from "../repositories/route.repository";
-import {placeRepository} from "../repositories/place.repository";
+import {placeService} from "./place.service";   // placeRepository import 대신
 
 // 허용하는 상태값
 const ROUTE_STATUSES: RouteStatus[] = ['setup', 'driving', 'done'];
@@ -23,8 +23,8 @@ export const routeService = {
         if(!route)
             return {route: null, place:[]};
 
-        const place = await placeRepository.findByRouteId(route.route_id);
-        return {route, place};
+        const places = await placeService.getByRouteId(route.route_id);
+        return {route, places};
     },
     async insert(userId: string )
     {

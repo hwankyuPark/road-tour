@@ -12,12 +12,12 @@ export const placeSql = {
     // 중복확인 - 같은 동선에 아직 도착 안 한 장소있는지 확인
     existsActiveKakaoId:`
         SELECT 1
-        FROM place
+        FROM places
         WHERE route_id = $1 AND kakao_id = $2 AND is_completed = FALSE
         LIMIT 1
     `,
 
-    // 목적지 추가 - 내 동선일 때만 저장, 순서는 맨뒤
+    // 목적지 추가 - 내 동선일 때만 저장, 순서는 맨앞 (가장 작은 번호 - 1)
     insert: `
         INSERT INTO places (
             route_id, user_id, kakao_id, place_name,
@@ -29,7 +29,7 @@ export const placeSql = {
                $5, $6, $7,
                $8, $9, $10, $11,
                $12, $13, $14, $15, $16,
-               COALESCE((SELECT MAX(p.sort_order) FROM places p WHERE p.route_id = r.route_id), 0) + 1
+               COALESCE((SELECT MIN(p.sort_order) FROM places p WHERE p.route_id = r.route_id), 1) - 1
         FROM routes r
         WHERE r.route_id = $1 AND r.user_id = $2
         RETURNING *

@@ -31,6 +31,7 @@ function TabNavigator() {
 
     return (
         <Tab.Navigator
+            initialRouteName = "Home"
             screenOptions={({ route }) => ({
                 headerShown: false,
                 tabBarActiveTintColor: '#007AFF',
